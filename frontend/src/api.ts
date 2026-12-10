@@ -167,6 +167,7 @@ export interface OperationResult {
 }
 
 export function isWebTransport(): boolean {
+  if (import.meta.env.MODE === 'demo') return false;
   return Array.from(
     document.querySelectorAll('meta[name="ucd-transport"]'),
   ).some((meta) => meta.getAttribute('content') === 'web');

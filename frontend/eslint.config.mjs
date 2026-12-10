@@ -8,6 +8,7 @@ export default ts.config(
     ignores: [
       'dist/**',
       '.test-dist/**',
+      '.demo-dist/**',
       'node_modules/**',
       'public/**',
       'playwright-report/**',

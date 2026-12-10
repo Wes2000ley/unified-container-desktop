@@ -321,6 +321,19 @@ small {
   font-size: 11px;
   color: var(--muted);
 }
+.demo-return {
+  margin-left: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  color: var(--accent);
+  text-decoration: none;
+}
+.demo-return:hover,
+.demo-return:focus-visible {
+  border-color: var(--focus);
+  text-decoration: underline;
+}
 .content {
   padding: 30px 30px 48px;
   max-width: 1800px;
@@ -1052,6 +1065,15 @@ dialog .muted > pre + p {
   }
   .appbar {
     padding: 0 25px;
+  }
+}
+@media (min-width: 1000px) and (max-width: 1150px) {
+  .browser-demo .overview-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .browser-demo .metric {
+    gap: 9px;
+    padding: 20px 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

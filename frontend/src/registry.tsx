@@ -14,6 +14,8 @@ import { useData } from './use-data';
 import './resources.css';
 
 type Login = { server: string; username: string };
+const demo = import.meta.env.MODE === 'demo';
+
 export function Registry({ canOperate }: { canOperate: boolean }) {
   const [server, setServer] = useState('');
   const [username, setUsername] = useState('');
@@ -30,7 +32,7 @@ export function Registry({ canOperate }: { canOperate: boolean }) {
         call('registry.login', '', {
           server: server.trim(),
           username: username.trim(),
-          password,
+          password: demo ? '' : password,
         }).then(() => undefined),
       'Registry sign-in saved.',
     );
@@ -98,7 +100,11 @@ export function Registry({ canOperate }: { canOperate: boolean }) {
           <div className="panel-heading">
             <div>
               <h2>Sign in</h2>
-              <p>Leave server blank for Docker Hub.</p>
+              <p>
+                {demo
+                  ? 'Enter a sample username to simulate a sign-in.'
+                  : 'Leave server blank for Docker Hub.'}
+              </p>
             </div>
           </div>
           <form className="form-stack" onSubmit={(event) => void login(event)}>
@@ -115,28 +121,30 @@ export function Registry({ canOperate }: { canOperate: boolean }) {
                 Username
                 <input
                   required
-                  autoComplete="username"
+                  autoComplete={demo ? 'off' : 'username'}
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
                 />
               </label>
-              <label>
-                Password or token
-                <input
-                  required
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-              </label>
+              {!demo && (
+                <label>
+                  Password or token
+                  <input
+                    required
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </label>
+              )}
             </div>
             <div>
               <button
                 className="button primary"
                 disabled={!canOperate || !!op.pending}
               >
-                Sign in
+                {demo ? 'Simulate sign-in' : 'Sign in'}
               </button>
             </div>
           </form>

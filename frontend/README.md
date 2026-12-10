@@ -19,9 +19,17 @@ The Go applications embed `dist` through `assets.go`. Build the frontend before
 compiling them, or use the root [build script](../scripts/build.ps1).
 
 `npm run check` runs TypeScript, lint and component tests. Playwright fixture tests
-alias the runtime to `tests/fixtures/fake-runtime.ts` only when `UCD_TEST_BRIDGE=1`.
-Those assets go to `.test-dist`, separate from production `dist`; fixture tests do
-not qualify native IPC, the controller or either real engine.
+set `UCD_TEST_BRIDGE=1` to use `tests/fixtures/fake-runtime.ts`. The test build goes
+to `.test-dist`. The installed application checks exercise the real controller.
+
+## Portfolio browser demo
+
+Run `npm run build:demo` to build the shared interface and the browser fixtures
+into `.demo-dist/`, with assets rooted at `/demos/ucd/app/`. Serve that directory
+at that URL on a static host. The demo opens with both simulated engines online
+and sample containers, images, networks, volumes and a Compose project. Resource
+changes are held in memory until the page reloads. The bundle includes third-party
+license notices in `LICENSES.txt`.
 
 ## Installed application checks
 

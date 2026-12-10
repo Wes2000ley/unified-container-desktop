@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .test-dist/
+.demo-dist/
 coverage/
 playwright-report/
 test-results/

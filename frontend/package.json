@@ -16,6 +16,7 @@
     "test:watch": "vitest",
     "check": "tsc --noEmit && eslint . --max-warnings 0 && vitest run",
     "build": "tsc --noEmit && vite build",
+    "build:demo": "tsc --noEmit && vite build --mode demo",
     "preview": "vite preview --host 127.0.0.1",
     "test:e2e": "playwright test",
     "test:web": "playwright test --config playwright.web.config.ts"

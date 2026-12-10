@@ -6,7 +6,10 @@ export type UserPreferences = {
   logTimestamps: boolean;
 };
 
-const key = 'ucd.ui-preferences.v1';
+const key =
+  import.meta.env.MODE === 'demo'
+    ? 'ucd.demo.ui-preferences.v1'
+    : 'ucd.ui-preferences.v1';
 const defaults: UserPreferences = {
   refreshSeconds: 5,
   logTail: 300,

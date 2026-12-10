@@ -40,6 +40,7 @@ const nav: { id: Page; label: string }[] = [
 ];
 const loadIdentity = () =>
   call<{ settings: SettingsData; principal: Principal }>('system.settings');
+const demo = import.meta.env.MODE === 'demo';
 
 export function App() {
   const [page, setPage] = useState<Page>('dashboard');
@@ -112,21 +113,25 @@ export function App() {
     };
   }, [refreshIdentity, preferences.refreshSeconds]);
   useEffect(() => {
-    document.title = `${nav.find((item) => item.id === page)?.label || 'Workspace'} · Unified Container Desktop`;
+    document.title = `${nav.find((item) => item.id === page)?.label || 'Workspace'} · Unified Container Desktop${demo ? ' Demo' : ''}`;
   }, [page]);
   function navigate(next: Page) {
     setPage(next);
     window.requestAnimationFrame(() => main.current?.focus());
   }
   return (
-    <div className="app-shell">
+    <div className={demo ? 'app-shell browser-demo' : 'app-shell'}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-mark">
-            <img src="/ucd-icon.svg" alt="" aria-hidden="true" />
+            <img
+              src={`${import.meta.env.BASE_URL}ucd-icon.svg`}
+              alt=""
+              aria-hidden="true"
+            />
           </div>
           <div>
             <strong>
@@ -185,7 +190,7 @@ export function App() {
       <div className="workspace">
         <header className="appbar">
           <div className="breadcrumbs">
-            <span>Local workspace</span>
+            <span>{demo ? 'Browser demo' : 'Local workspace'}</span>
             <span className="slash">/</span>
             <strong>{nav.find((item) => item.id === page)?.label}</strong>
           </div>
@@ -196,10 +201,17 @@ export function App() {
               }
             />
             {identity.data
-              ? 'Controller connected'
+              ? demo
+                ? 'Simulated engines'
+                : 'Controller connected'
               : identity.loading
                 ? 'Connecting'
                 : 'Controller unavailable'}
+            {demo && (
+              <a className="demo-return" href="/demos/" target="_top">
+                <span aria-hidden="true">← </span>Back to demos
+              </a>
+            )}
           </div>
         </header>
         <main id="main" ref={main} tabIndex={-1} className="content">

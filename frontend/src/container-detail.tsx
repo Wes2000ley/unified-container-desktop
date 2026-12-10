@@ -929,8 +929,9 @@ function Exec({ container }: { container: Container }) {
         <div>
           <h2>Exec terminal</h2>
           <p>
-            Run an interactive command in the container. Arguments and
-            environment entries are one per line.
+            {import.meta.env.MODE === 'demo'
+              ? 'Open a simulated shell session with sample output.'
+              : 'Run an interactive command in the container. Arguments and environment entries are one per line.'}
           </p>
         </div>
         <span className="detail-terminal-status" role="status">

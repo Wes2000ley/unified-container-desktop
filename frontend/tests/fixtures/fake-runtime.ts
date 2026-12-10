@@ -1,5 +1,8 @@
 type Params = Record<string, unknown>;
 import { savePreferences } from '../../src/preferences';
+import type { Event, EngineStatus } from '../../src/api';
+
+const demo = import.meta.env.MODE === 'demo';
 type TestOptions = {
   role?: string;
   failOnce?: Record<string, string>;
@@ -48,9 +51,10 @@ let volumes: {
 }[];
 export let requests: { method: string; engine: string; params: Params }[];
 let eventEpoch: string;
-let events: { sequence: number; time: string; type: string; message: string }[];
+let events: Event[];
 let failedRead = '';
 let options: TestOptions;
+const engineOnline = new Map<string, boolean>();
 let containers: {
   id: string;
   name: string;
@@ -59,6 +63,7 @@ let containers: {
   state: string;
   status: string;
   project?: string;
+  service?: string;
   ports: {
     hostIP: string;
     published: number;
@@ -209,6 +214,26 @@ function addImage(engine: string, tags: string[]) {
   });
 }
 
+function recordRequest(method: string, engine: string, params: Params) {
+  if (!demo) requests.push({ method, engine, params });
+}
+
+function demoEngineStatus(status: EngineStatus): EngineStatus {
+  const items = containers.filter(
+    (container) => container.engine === status.id,
+  );
+  const running = items.filter(
+    (container) => container.state === 'running',
+  ).length;
+  return {
+    ...status,
+    online: engineOnline.get(status.id) === true,
+    containers: items.length,
+    running,
+    stopped: items.length - running,
+  };
+}
+
 function entries(
   files: Record<string, StoredFile>,
   directory: string,
@@ -238,12 +263,15 @@ export function setFakeRole(role: string) {
   options.role = role;
 }
 export function resetFake() {
-  options =
-    typeof window === 'undefined'
+  options = demo
+    ? { linuxOnline: true }
+    : typeof window === 'undefined'
       ? {}
       : (window as unknown as { __ucdTestOptions?: TestOptions })
           .__ucdTestOptions || {};
   options = { ...options, failOnce: { ...options.failOnce } };
+  engineOnline.set('windows', true);
+  engineOnline.set('linux', options.linuxOnline === true);
   projects = [
     {
       id: 'web-stack',
@@ -301,6 +329,7 @@ export function resetFake() {
       state: 'running',
       status: 'Up 2 hours',
       project: 'web-stack',
+      ...(demo ? { service: 'web' } : {}),
       ports: [
         { hostIP: '0.0.0.0', published: 8080, target: 80, protocol: 'tcp' },
       ],
@@ -317,10 +346,11 @@ export function resetFake() {
       image: 'example/api:latest',
       state: 'running',
       status: 'Up 2 hours',
+      ...(demo ? { project: 'web-stack', service: 'api' } : {}),
       ports: [],
-      cpuPercent: 0,
-      memoryBytes: 0,
-      metricsAvailable: false,
+      cpuPercent: demo ? 0.7 : 0,
+      memoryBytes: demo ? 67108864 : 0,
+      metricsAvailable: demo,
     });
   images = [
     {
@@ -328,8 +358,8 @@ export function resetFake() {
       engine: 'windows',
       tags: ['example/web:latest'],
       size: 104857600,
-      created: 0,
-      containers: 0,
+      created: demo ? 1796774400 : 0,
+      containers: demo ? 1 : 0,
     },
   ];
   networks = [
@@ -349,7 +379,8 @@ export function resetFake() {
     startMinimized: false,
     closeToTray: true,
   };
-  savePreferences({ refreshSeconds: 5, logTail: 300, logTimestamps: false });
+  if (!demo)
+    savePreferences({ refreshSeconds: 5, logTail: 300, logTimestamps: false });
   containerFiles = {
     'C:/config.txt': { type: 'file', data: textData('old config\n') },
   };
@@ -361,11 +392,45 @@ export function resetFake() {
       'notes.txt': { type: 'file', data: textData('volume notes\n') },
     },
   };
+  if (demo) {
+    images.push({
+      id: 'sha256:56789012345678',
+      engine: 'linux',
+      tags: ['example/api:latest'],
+      size: 52428800,
+      created: 1796774400,
+      containers: 1,
+    });
+    networks.push({
+      Id: 'net2',
+      Name: 'web-stack-linux',
+      Driver: 'bridge',
+      Scope: 'local',
+      Internal: false,
+      Attachable: true,
+      engine: 'linux',
+    });
+    volumes.push({
+      name: 'api-cache',
+      engine: 'linux',
+      driver: 'local',
+      mountpoint: '/var/lib/docker/volumes/api-cache/_data',
+      usageCount: 1,
+      size: 4096,
+    });
+    containerFiles['/app.conf'] = {
+      type: 'file',
+      data: textData('environment=demo\n'),
+    };
+    volumeFiles['linux:api-cache'] = {
+      'README.txt': { type: 'file', data: textData('Example API cache\n') },
+    };
+  }
   sessions = {};
   transfers = {};
   sessionNumber = 0;
   requests = [];
-  if (typeof window !== 'undefined')
+  if (!demo && typeof window !== 'undefined')
     Object.assign(window, { __ucdTestRequests: requests });
   eventEpoch = 'epoch-a';
   events = [];
@@ -447,31 +512,19 @@ export const Call = {
   ): Promise<string> & { cancel: () => Promise<void> } =>
     cancellable(async () => {
       if (_binding === 'main.Bridge.GetDesktopPreferences') {
-        requests.push({
-          method: 'desktop.preferences.get',
-          engine: '',
-          params: {},
-        });
+        recordRequest('desktop.preferences.get', '', {});
         return desktopPreferences as unknown as string;
       }
       if (_binding === 'main.Bridge.SetDesktopPreferences') {
         desktopPreferences = method as unknown as typeof desktopPreferences;
-        requests.push({
-          method: 'desktop.preferences.set',
-          engine: '',
-          params: desktopPreferences,
-        });
+        recordRequest('desktop.preferences.set', '', desktopPreferences);
         return null as unknown as string;
       }
       if (_binding === 'main.Bridge.Download') {
         const downloadEngine = method;
         const sessionID = engine;
         const name = raw;
-        requests.push({
-          method: 'bridge.download',
-          engine: downloadEngine,
-          params: { sessionID, name },
-        });
+        recordRequest('bridge.download', downloadEngine, { sessionID, name });
         const transfer = transfers[sessionID];
         if (!transfer || transfer.engine !== downloadEngine)
           throw new Error('transfer not found');
@@ -489,7 +542,7 @@ export const Call = {
         return `C:\\test-downloads\\${name}`;
       }
       const params = JSON.parse(raw) as Params;
-      requests.push({ method, engine, params });
+      recordRequest(method, engine, params);
       const failure = options.failOnce?.[method];
       if (failure) {
         delete options.failOnce?.[method];
@@ -694,7 +747,7 @@ export const Call = {
             settings,
             principal: {
               sid: 'S-1',
-              name: 'Local Admin',
+              name: demo ? 'Demo session' : 'Local Admin',
               role: options.role || 'administrator',
             },
           });
@@ -709,11 +762,14 @@ export const Call = {
                 : events,
           });
         case 'system.diagnostics':
-          return result({ version: '0.1.0', engines: [] });
+          return result({
+            version: demo ? 'browser demo' : '0.1.0',
+            engines: [],
+          });
         case 'system.configure':
           return result({ restartRequired: true });
-        case 'engine.list':
-          return result([
+        case 'engine.list': {
+          const statuses: EngineStatus[] = [
             {
               id: 'windows',
               os: 'windows',
@@ -739,12 +795,16 @@ export const Call = {
                 ? {}
                 : { error: 'Linux engine is unavailable' }),
             },
-          ]);
+          ];
+          return result(demo ? statuses.map(demoEngineStatus) : statuses);
+        }
         case 'engine.status':
           return result({
             id: engine,
             os: engine,
-            online: engine === 'windows' || !!options.linuxOnline,
+            online: demo
+              ? engineOnline.get(engine) === true
+              : engine === 'windows' || !!options.linuxOnline,
             containers: 0,
             running: 0,
             stopped: 0,
@@ -755,6 +815,20 @@ export const Call = {
           });
         case 'engine.start':
         case 'engine.stop':
+          if (demo) {
+            engineOnline.set(engine, method === 'engine.start');
+            if (method === 'engine.stop') {
+              for (const container of containers) {
+                if (
+                  container.engine === engine &&
+                  container.state === 'running'
+                ) {
+                  container.state = 'exited';
+                  container.status = 'Exited';
+                }
+              }
+            }
+          }
           return result(null);
         case 'container.list':
           return result({
@@ -764,6 +838,10 @@ export const Call = {
               : [{ engine: 'linux', message: 'Linux engine is unavailable' }],
           });
         case 'container.action':
+          if (demo && !engineOnline.get(engine))
+            throw new Error(
+              `Start the ${engine} engine to manage its containers.`,
+            );
           if (params.action === 'remove')
             containers = containers.filter((item) => item.id !== params.id);
           else {
@@ -792,16 +870,32 @@ export const Call = {
         case 'container.logs.open':
         case 'container.exec.open': {
           const sessionID = `session-${++sessionNumber}`;
+          const container = containers.find(
+            (item) => item.engine === engine && item.id === params.id,
+          );
           sessions[sessionID] = {
             index: 0,
             chunks:
               method === 'container.logs.open'
-                ? [
-                    textData('first line\n'),
-                    textData('burst 1\nburst 2\n'),
-                    textData('burst 3\n'),
-                  ]
-                : [textData('PS C:\\> ')],
+                ? demo
+                  ? [
+                      textData(`[info] ${container?.name || engine} started\n`),
+                      textData(
+                        '[info] Configuration loaded\n[info] Ready to serve requests\n',
+                      ),
+                    ]
+                  : [
+                      textData('first line\n'),
+                      textData('burst 1\nburst 2\n'),
+                      textData('burst 3\n'),
+                    ]
+                : [
+                    textData(
+                      demo
+                        ? 'Simulated shell session. Commands are disabled.\r\n'
+                        : 'PS C:\\> ',
+                    ),
+                  ],
           };
           return result({ sessionID });
         }
@@ -877,7 +971,22 @@ export const Call = {
             pids: 3,
             sampleTime: '2026-11-13T00:00:00Z',
           });
-        case 'container.inspect':
+        case 'container.inspect': {
+          if (demo) {
+            const container = containers.find(
+              (item) => item.engine === engine && item.id === params.id,
+            );
+            if (!container) throw new Error('container not found');
+            return result({
+              Id: container.id,
+              Name: `/${container.name}`,
+              Config: { Image: container.image, Env: ['MODE=demo'] },
+              State: {
+                Status: container.state,
+                Running: container.state === 'running',
+              },
+            });
+          }
           return result({
             Id: 'abc123',
             Name: '/web-service',
@@ -892,6 +1001,7 @@ export const Call = {
               },
             ],
           });
+        }
         case 'container.files.prepare': {
           if (engine !== 'windows')
             throw new Error(
@@ -949,12 +1059,29 @@ export const Call = {
             throw new Error('registry authentication failed');
           addImage(engine, [String(params.reference)]);
           return result(null);
-        case 'image.inspect':
+        case 'image.inspect': {
+          if (demo) {
+            const image = images.find(
+              (item) =>
+                item.engine === engine &&
+                (item.id === params.reference ||
+                  item.tags.includes(String(params.reference))),
+            );
+            if (!image) throw new Error('image not found');
+            return result({
+              Id: image.id,
+              RepoTags: image.tags,
+              Architecture: 'amd64',
+              Os: image.engine,
+              Size: image.size,
+            });
+          }
           return result({
             Id: 'sha256:12345678901234',
             RepoTags: ['example/web:latest'],
             Architecture: 'amd64',
           });
+        }
         case 'image.history':
           return result([
             { Id: 'sha256:layer', CreatedBy: 'COPY app /app', Size: 1024 },
@@ -1179,7 +1306,7 @@ export const Call = {
           return result(projects);
         case 'project.logs.open': {
           const partEngine = String(params.engine);
-          if (partEngine === 'linux')
+          if (demo ? !engineOnline.get(partEngine) : partEngine === 'linux')
             return result({
               projectID: params.id,
               success: false,
@@ -1188,7 +1315,10 @@ export const Call = {
           const sessionID = `session-${++sessionNumber}`;
           sessions[sessionID] = {
             index: 0,
-            chunks: [textData('web | ready\n'), textData('web | processing\n')],
+            chunks:
+              demo && partEngine === 'linux'
+                ? [textData('api | ready\n'), textData('api | processing\n')]
+                : [textData('web | ready\n'), textData('web | processing\n')],
           };
           return result({
             projectID: params.id,
@@ -1237,7 +1367,56 @@ export const Call = {
         case 'project.write':
           files[`${params.id}:${params.engine}`] = String(params.yaml);
           return result(null);
-        case 'project.action':
+        case 'project.action': {
+          if (demo) {
+            const project = projects.find((item) => item.id === params.id);
+            if (!project) throw new Error('project not found');
+            const action = String(params.action);
+            const requestedServices = Array.isArray(params.services)
+              ? params.services
+              : [];
+            const parts = project.parts
+              .filter((part) => !params.engine || params.engine === part.engine)
+              .map((part) => {
+                if (!engineOnline.get(part.engine))
+                  return { engine: part.engine, error: 'engine unavailable' };
+                if (
+                  ['up', 'start', 'restart', 'stop', 'down'].includes(action)
+                ) {
+                  const running = ['up', 'start', 'restart'].includes(action);
+                  for (const container of containers) {
+                    if (
+                      container.project === project.id &&
+                      container.engine === part.engine &&
+                      (!requestedServices.length ||
+                        requestedServices.includes(container.service))
+                    ) {
+                      container.state = running ? 'running' : 'exited';
+                      container.status = running ? 'Up' : 'Exited';
+                    }
+                  }
+                }
+                const message = `Simulated Compose ${action} completed on ${part.engine}.`;
+                events.push({
+                  sequence: events.length + 1,
+                  time: new Date().toISOString(),
+                  type: 'compose.output',
+                  project: part.name,
+                  engine: part.engine,
+                  message: message + '\n',
+                });
+                return { engine: part.engine, result: { text: message } };
+              });
+            const success = parts.every((part) => !part.error);
+            if (action === 'remove' && success) {
+              project.parts = project.parts.filter(
+                (part) => params.engine && params.engine !== part.engine,
+              );
+              if (!project.parts.length)
+                projects = projects.filter((item) => item !== project);
+            }
+            return result({ projectID: project.id, success, parts });
+          }
           return result({
             projectID: params.id,
             success: false,
@@ -1246,6 +1425,7 @@ export const Call = {
               { engine: 'linux', error: 'engine unavailable' },
             ],
           });
+        }
         case 'wsl.status':
           return result({
             distro: 'UCD-Linux',
