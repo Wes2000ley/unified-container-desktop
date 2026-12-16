@@ -43,7 +43,17 @@ func NewWindowsDockerHandler() http.Handler {
 		Proxy:             nil,
 		DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return winio.DialPipeContext(ctx, `\\.\pipe\UCDDocker`)
+			conn, err := winio.DialPipeContext(ctx, `\\.\pipe\UCDDocker`)
+			if err != nil {
+				return nil, err
+			}
+			// Reject a same-named pipe created by another local user while the
+			// real UCDDocker service is down (SECURITY.md local-user boundary).
+			if err := verifyPipeServer(conn, "UCDDocker"); err != nil {
+				_ = conn.Close()
+				return nil, fmt.Errorf("authenticate Windows Docker pipe: %w", err)
+			}
+			return conn, nil
 		},
 	}
 	return dockerproxy.New(target, transport)
