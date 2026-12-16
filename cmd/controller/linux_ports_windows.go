@@ -231,7 +231,15 @@ func runLinuxHostPorts(ctx context.Context, helper api.Caller, docker *client.Cl
 			report(fmt.Errorf("clear disconnected Linux host-port state: %w", err))
 		}
 		stop()
-		pause := time.NewTimer(backoff)
+		// Container start waits only linuxPortReadyTimeout (10s) for host ports
+		// after Resource Saver wakes Docker. Cap reconnect sleep so this loop
+		// is polling again before that deadline; keep a short pause to avoid
+		// spinning while Docker remains stopped.
+		reconnect := backoff
+		if reconnect > time.Second {
+			reconnect = time.Second
+		}
+		pause := time.NewTimer(reconnect)
 		select {
 		case <-ctx.Done():
 			pause.Stop()
