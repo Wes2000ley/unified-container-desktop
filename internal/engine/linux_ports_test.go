@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"sort"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -698,5 +699,17 @@ func startIPv6Echo(t *testing.T, protocol string) (uint16, func(uint16) error) {
 			return fmt.Errorf("UDP IPv6 relay response = %q", buffer[:n])
 		}
 		return <-server
+	}
+}
+
+func TestParseWindowsPortMetadataEnforcesSizeLimit(t *testing.T) {
+	oversized := strings.Repeat("a", maxWindowsPortMetadata+1)
+	if _, err := parseWindowsPortMetadata(oversized); err == nil || !strings.Contains(err.Error(), "exceeds 1 MiB") {
+		t.Fatalf("expected 1 MiB rejection, got %v", err)
+	}
+	label := `[{"hostIP":"127.0.0.1","target":80,"protocol":"tcp"}]`
+	ports, err := parseWindowsPortMetadata(label)
+	if err != nil || len(ports) != 1 || ports[0].Target != 80 {
+		t.Fatalf("valid metadata rejected: %#v, %v", ports, err)
 	}
 }

@@ -246,14 +246,9 @@ func (b *Backend) windowsPortSnapshot(ctx context.Context, closeOnListFailure bo
 }
 
 func (b *Backend) containerForwardEndpoint(ctx context.Context, c container.Summary, raw string, drivers map[string]string) ([]api.Port, netip.Addr, error) {
-	var ports []api.Port
-	if err := json.Unmarshal([]byte(raw), &ports); err != nil || len(ports) == 0 || len(ports) > 1024 {
-		return nil, netip.Addr{}, fmt.Errorf("container %s has invalid UCD published port metadata", c.ID)
-	}
-	for _, port := range ports {
-		if err := validateForwardPort(port); err != nil {
-			return nil, netip.Addr{}, fmt.Errorf("container %s: %w", c.ID, err)
-		}
+	ports, err := parseWindowsPortMetadata(raw)
+	if err != nil {
+		return nil, netip.Addr{}, fmt.Errorf("container %s has invalid UCD published port metadata: %w", c.ID, err)
 	}
 	inspection, err := b.docker.ContainerInspect(ctx, c.ID, client.ContainerInspectOptions{})
 	if err != nil {
