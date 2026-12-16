@@ -84,13 +84,16 @@ func (p *linuxHostPorts) reconcile(ctx context.Context) error {
 		return fail(fmt.Errorf("decode Linux published ports: %w", err))
 	}
 	desired := make(map[linuxPortKey]api.LinuxPortBinding, len(snapshot.Bindings))
+	var failures []error
 	for _, binding := range snapshot.Bindings {
 		key := linuxPortKey{binding.Container, binding.Index}
 		if binding.Container == "" || binding.Index < 0 || binding.RelayPort == 0 {
-			return fail(errors.New("Linux published endpoint has an invalid identity or private port"))
+			failures = append(failures, fmt.Errorf("skip Linux published endpoint with invalid identity or private port"))
+			continue
 		}
 		if _, exists := desired[key]; exists {
-			return fail(errors.New("Linux published endpoint has a duplicate identity"))
+			failures = append(failures, fmt.Errorf("skip duplicate Linux published endpoint for container %s index %d", binding.Container, binding.Index))
+			continue
 		}
 		desired[key] = binding
 	}
@@ -115,7 +118,6 @@ func (p *linuxHostPorts) reconcile(ctx context.Context) error {
 		}
 		return keys[i].container < keys[j].container
 	})
-	var failures []error
 	for _, key := range keys {
 		want := desired[key]
 		if _, ok := p.forwards[key]; ok {

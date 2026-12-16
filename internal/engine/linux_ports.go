@@ -322,15 +322,18 @@ func (b *Backend) currentLinuxPortBindings(ctx context.Context) ([]api.LinuxPort
 		}
 		requested, err := parseLinuxPortMetadata(raw)
 		if err != nil {
-			return nil, fmt.Errorf("container %s: %w", summary.ID, err)
+			b.reportLinuxPortError(fmt.Errorf("container %s: %w", summary.ID, err))
+			continue
 		}
 		dockerRelays, err := relayPortsFromSummary(summary, requested)
 		if err != nil {
-			return nil, err
+			b.reportLinuxPortError(err)
+			continue
 		}
 		relays, err := b.hostRelayPorts(summary.ID, requested, dockerRelays)
 		if err != nil {
-			return nil, err
+			b.reportLinuxPortError(err)
+			continue
 		}
 		for target, port := range dockerRelays.ipv6 {
 			if dockerRelays.ipv4[target] == 0 {
@@ -351,6 +354,13 @@ func (b *Backend) currentLinuxPortBindings(ctx context.Context) ([]api.LinuxPort
 	b.pruneLinuxPortState(bindings)
 	failed = false
 	return bindings, nil
+}
+
+func (b *Backend) reportLinuxPortError(err error) {
+	if b.events == nil || err == nil {
+		return
+	}
+	b.events.Publish(api.Event{Engine: b.id, Type: "engine.port_error", Message: err.Error()})
 }
 
 func (b *Backend) linuxPortBindings(ctx context.Context) (api.LinuxPortBindings, error) {
