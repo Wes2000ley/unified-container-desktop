@@ -806,14 +806,19 @@ func (b *Backend) useTransfer(id string) (*transferSession, error) {
 		return nil, api.Fail("not_found", "transfer is closed or expired")
 	}
 	s.active++
-	s.lastActive = time.Now()
+	// Finished sessions must not refresh idle; post-EOF reads would otherwise hold a slot forever.
+	if !s.finished {
+		s.lastActive = time.Now()
+	}
 	return s, nil
 }
 
 func (b *Backend) releaseTransfer(s *transferSession) {
 	b.transferMu.Lock()
 	s.active--
-	s.lastActive = time.Now()
+	if !s.finished {
+		s.lastActive = time.Now()
+	}
 	b.transferMu.Unlock()
 }
 

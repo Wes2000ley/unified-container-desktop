@@ -1261,3 +1261,35 @@ func TestIdleTransferExpiresAndRemovesSpool(t *testing.T) {
 		t.Fatalf("restore spool remains: %v", err)
 	}
 }
+
+func TestFinishedTransferDoesNotRefreshIdle(t *testing.T) {
+	streamCtx, cancel := context.WithCancel(context.Background())
+	s := &transferSession{ctx: streamCtx, cancel: cancel, finished: true}
+	b := &Backend{}
+	id, err := b.registerTransfer(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.transferMu.Lock()
+	s.timer.Stop()
+	oldActive := time.Now().Add(-2 * transferIdleTime)
+	s.lastActive = oldActive
+	b.transferMu.Unlock()
+
+	got, err := b.useTransfer(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.releaseTransfer(got)
+
+	b.transferMu.Lock()
+	lastActive := s.lastActive
+	b.transferMu.Unlock()
+	if !lastActive.Equal(oldActive) {
+		t.Fatalf("finished transfer refreshed lastActive")
+	}
+	b.expireTransfer(id, s)
+	if _, err := b.useTransfer(id); err == nil {
+		t.Fatal("finished idle transfer was not removed")
+	}
+}

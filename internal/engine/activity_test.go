@@ -19,8 +19,8 @@ func TestActivityWaitsForDetachedStreams(t *testing.T) {
 	if got := b.activeOperations(); got != 1 {
 		t.Fatalf("completed producers still prevent sleep: %d", got)
 	}
-	delete(b.transfers, "download")
+	b.transfers["download"].finished = true
 	if got := b.activeOperations(); got != 0 {
-		t.Fatalf("closed transfers still prevent sleep: %d", got)
+		t.Fatalf("finished download still prevents sleep: %d", got)
 	}
 }

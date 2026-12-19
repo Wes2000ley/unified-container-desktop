@@ -15,6 +15,9 @@ func (b *Backend) activeOperations() int {
 	b.sessionMu.Unlock()
 	b.transferMu.Lock()
 	for _, transfer := range b.transfers {
+		if transfer.finished {
+			continue
+		}
 		select {
 		case <-transfer.done:
 		default:
