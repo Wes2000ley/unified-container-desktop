@@ -455,6 +455,13 @@ func (g *Gate) Call(ctx context.Context, request api.Request) (any, error) {
 		g.touchStream(session)
 	}
 	result, callErr := g.backend.Call(ctx, request)
+	// Always drop the stream lease on finish/close, even when the backend call fails.
+	// Otherwise a failed transfer.finish holds the Resource Saver lease until expireStreams.
+	if isStreamClose(request.Method) {
+		if id := sessionID(request); id != "" {
+			g.releaseStream(id)
+		}
+	}
 	if callErr != nil {
 		return nil, callErr
 	}
@@ -468,11 +475,6 @@ func (g *Gate) Call(ctx context.Context, request api.Request) (any, error) {
 		if id := resultSessionID(result); id != "" {
 			g.keepStream(id)
 			release = nil
-		}
-	}
-	if isStreamClose(request.Method) {
-		if id := sessionID(request); id != "" {
-			g.releaseStream(id)
 		}
 	}
 	return result, nil

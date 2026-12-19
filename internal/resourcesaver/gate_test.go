@@ -338,6 +338,42 @@ func TestOperationWakesEngineAndStreamHoldsLease(t *testing.T) {
 	}
 }
 
+func TestStreamCloseReleasesLeaseOnBackendError(t *testing.T) {
+	runtime := &fakeRuntime{paused: true}
+	backend := callerFunc(func(_ context.Context, request api.Request) (any, error) {
+		switch request.Method {
+		case "transfer.open":
+			return api.TransferOpenResult{SessionID: "xfer-1"}, nil
+		case "transfer.finish":
+			return nil, api.Fail("invalid_argument", "upload failed")
+		default:
+			return nil, nil
+		}
+	})
+	g := newGate(t, runtime, backend)
+	g.paused = true
+	ctx := context.Background()
+	if _, err := g.Call(ctx, api.Request{Method: "transfer.open", Engine: "linux"}); err != nil {
+		t.Fatal(err)
+	}
+	g.mu.Lock()
+	streamsBefore, activeBefore := len(g.streams), g.active
+	g.mu.Unlock()
+	if streamsBefore != 1 || activeBefore < 1 {
+		t.Fatalf("open did not keep a stream lease: streams=%d active=%d", streamsBefore, activeBefore)
+	}
+	params, _ := json.Marshal(api.TransferParams{SessionID: "xfer-1"})
+	if _, err := g.Call(ctx, api.Request{Method: "transfer.finish", Engine: "linux", Params: params}); err == nil {
+		t.Fatal("expected finish error")
+	}
+	g.mu.Lock()
+	streams, active := len(g.streams), g.active
+	g.mu.Unlock()
+	if streams != 0 || active != activeBefore-1 {
+		t.Fatalf("failed finish did not release stream: streams=%d active=%d want active=%d", streams, active, activeBefore-1)
+	}
+}
+
 func TestResetAfterExplicitEngineStartInvalidatesSaverState(t *testing.T) {
 	runtime := &fakeRuntime{paused: true}
 	backendCalls := 0
