@@ -1236,6 +1236,40 @@ func TestTransferRejectsOversizeChunk(t *testing.T) {
 	_ = reader.Close()
 }
 
+func TestVolumeRestoreSpoolRejectsOversize(t *testing.T) {
+	prev := maxVolumeRestoreSpool
+	maxVolumeRestoreSpool = 1024
+	t.Cleanup(func() { maxVolumeRestoreSpool = prev })
+
+	file, err := os.CreateTemp(t.TempDir(), "restore-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	streamCtx, cancel := context.WithCancel(context.Background())
+	s := &transferSession{ctx: streamCtx, cancel: cancel, spool: file}
+	b := &Backend{}
+	id, err := b.registerTransfer(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, _ := api.NewRequest("transfer.write", "linux", api.TransferParams{SessionID: id, Data: make([]byte, 512)})
+	if _, err := b.transferCall(context.Background(), req); err != nil {
+		t.Fatalf("write within cap: %v", err)
+	}
+	req, _ = api.NewRequest("transfer.write", "linux", api.TransferParams{SessionID: id, Data: make([]byte, 513)})
+	_, err = b.transferCall(context.Background(), req)
+	var apiErr *api.Error
+	if !errors.As(err, &apiErr) || apiErr.Code != "invalid_argument" || !strings.Contains(apiErr.Message, "size limit") {
+		t.Fatalf("expected size-limit rejection, got %v", err)
+	}
+	if s.bytes != 512 {
+		t.Fatalf("spool bytes = %d, want 512 (rejected chunk must not count)", s.bytes)
+	}
+	if err := b.removeTransfer(id); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestIdleTransferExpiresAndRemovesSpool(t *testing.T) {
 	file, err := os.CreateTemp(t.TempDir(), "restore-*")
 	if err != nil {

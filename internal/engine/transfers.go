@@ -30,6 +30,10 @@ const (
 	volumeMetadataLimit = 64 << 20
 )
 
+// maxVolumeRestoreSpool caps the private temp file used by streaming volume.restore.
+// Tests may lower it temporarily.
+var maxVolumeRestoreSpool int64 = 8 << 30
+
 // transferSession owns one Docker stream or private restore spool. ioMu
 // serializes client I/O; abort may close the stream concurrently to unblock it.
 type transferSession struct {
@@ -462,6 +466,9 @@ func (b *Backend) finishTransfer(ctx context.Context, s *transferSession) (resul
 	}
 	if s.header == nil && s.bytes == 0 {
 		return nil, api.Fail("invalid_argument", "archive must not be empty")
+	}
+	if s.spool != nil && s.bytes > maxVolumeRestoreSpool {
+		return nil, api.Fail("invalid_argument", "volume restore spool exceeds the size limit")
 	}
 	s.finished = true
 	defer func() { retErr = errors.Join(retErr, s.abort()) }()
@@ -946,6 +953,9 @@ func (b *Backend) transferCall(ctx context.Context, req api.Request) (any, error
 		}
 		var writer io.Writer = s.writer
 		if s.spool != nil {
+			if s.bytes+int64(len(p.Data)) > maxVolumeRestoreSpool {
+				return nil, api.Fail("invalid_argument", "volume restore spool exceeds the size limit")
+			}
 			writer = s.spool
 		} else if s.tarWriter != nil {
 			if !s.started {
