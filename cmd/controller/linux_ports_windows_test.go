@@ -280,3 +280,28 @@ func TestLinuxHostPortsFilterUnrelatedDockerEvents(t *testing.T) {
 		}
 	}
 }
+
+func TestLinuxHostPortsSkipsInvalidBindingsWithoutClosingHealthyOnes(t *testing.T) {
+	desired := api.LinuxPortBindings{Bindings: []api.LinuxPortBinding{
+		{Container: "healthy", Index: 0, Port: api.Port{HostIP: "127.0.0.1", Target: 80, Protocol: "tcp"}, RelayPort: 7443},
+		{Container: "", Index: 0, Port: api.Port{HostIP: "127.0.0.1", Target: 81, Protocol: "tcp"}, RelayPort: 7444},
+		{Container: "healthy", Index: 0, Port: api.Port{HostIP: "127.0.0.1", Target: 82, Protocol: "tcp"}, RelayPort: 7445},
+	}}
+	var published api.LinuxPortBindings
+	ports := linuxHostPorts{helper: aliasCaller(func(_ context.Context, r api.Request) (any, error) {
+		if r.Method == "engine.internal.portbindings" {
+			return desired, nil
+		}
+		var err error
+		published, err = api.Decode[api.LinuxPortBindings](r)
+		return nil, err
+	})}
+	defer ports.close()
+	err := ports.reconcile(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "invalid identity") && !strings.Contains(err.Error(), "duplicate") {
+		t.Fatalf("expected invalid/duplicate binding errors, got %v", err)
+	}
+	if len(ports.forwards) != 1 || len(published.Bindings) != 1 || published.Bindings[0].Container != "healthy" {
+		t.Fatalf("healthy listener was torn down: forwards=%d published=%+v", len(ports.forwards), published)
+	}
+}
