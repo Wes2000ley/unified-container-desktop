@@ -9,10 +9,10 @@ The engines start with Windows and keep running when the interface closes or
 users sign out. Authorized users share the same containers, images, volumes and
 registry sign-ins. No cloud account, subscription or telemetry is required.
 
-[Download 0.4.17 beta](https://github.com/Wes2000ley/unified-container-desktop/releases/tag/v0.4.17)
+[Download 0.4.17 beta](https://github.com/WesleyAtwell/unified-container-desktop/releases/tag/v0.4.17)
 · [Installation details](packaging/README.md#installation)
 · [Operating guide](docs/OPERATIONS.md)
-· [Report a bug](https://github.com/Wes2000ley/unified-container-desktop/issues/new/choose)
+· [Report a bug](https://github.com/WesleyAtwell/unified-container-desktop/issues/new/choose)
 
 > **Beta:** packages are unsigned. Upgrade and dual-engine tests passed on the
 > development host. Fresh-machine prerequisites and the new Setup's reboot/resume
@@ -46,7 +46,7 @@ are outside this beta's scope.
 1. Back up existing workloads and uninstall Docker Desktop. UCD blocks
    coinstallation and does not remove Docker Desktop's data automatically.
 2. Download **UnifiedContainerDesktop-Setup.exe** from the
-   [beta release](https://github.com/Wes2000ley/unified-container-desktop/releases/tag/v0.4.17).
+   [beta release](https://github.com/WesleyAtwell/unified-container-desktop/releases/tag/v0.4.17).
    It is the only installation download you need. Obtain it and its expected
    SHA-256 through a trusted channel; the current UCD package is unsigned.
 3. Run Setup and approve Windows elevation. Setup enables Containers, Hyper-V,

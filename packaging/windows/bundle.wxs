@@ -2,10 +2,10 @@
   <Bundle Name="Unified Container Desktop" Manufacturer="Unified Container Desktop"
           Version="$(var.ProductVersion)" UpgradeCode="D183BA9E-8FE6-4625-8567-9DDD8E79B066"
           IconSourceFile="$(var.SourceDir)\cmd\desktop\assets\ucd-icon.ico"
-          AboutUrl="https://github.com/Wes2000ley/unified-container-desktop">
+          AboutUrl="https://github.com/WesleyAtwell/unified-container-desktop">
     <BootstrapperApplication>
       <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense"
-          LicenseUrl="https://github.com/Wes2000ley/unified-container-desktop/blob/master/LICENSE"
+          LicenseUrl="https://github.com/WesleyAtwell/unified-container-desktop/blob/master/LICENSE"
           LogoFile="$(var.SourceDir)\cmd\desktop\assets\ucd-icon.png"
           LocalizationFile="$(var.SourceDir)\packaging\windows\setup.wxl"
           LaunchTarget="[ProgramFiles64Folder]UnifiedContainerDesktop\desktop.exe" SuppressOptionsUI="yes" />

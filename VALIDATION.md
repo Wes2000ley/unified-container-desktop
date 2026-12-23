@@ -20,9 +20,9 @@ Relative links and anchors in the public guides were checked. Local environment
 files, private keys and signing material are excluded from ordinary Git additions.
 
 Final runtime qualification source `bd7736766199022d56a7638cee2977215c1c741b`
-passed [Windows/Linux CI](https://github.com/Wes2000ley/unified-container-desktop/actions/runs/43679275738),
+passed [Windows/Linux CI](https://github.com/WesleyAtwell/unified-container-desktop/actions/runs/43679275738),
 including 100 consecutive immediate-exec regression checks on Windows. The
-[release build](https://github.com/Wes2000ley/unified-container-desktop/actions/runs/43678022457)
+[release build](https://github.com/WesleyAtwell/unified-container-desktop/actions/runs/43678022457)
 also completed successfully. The tested installer is unchanged by this
 documentation cleanup; its checksum and live acceptance limits remain below.
 
@@ -50,7 +50,7 @@ assertions remain unchanged. That failed trial is retained; the repeated check
 is still required, with fail-fast reporting rather than retries.
 
 - Source `70f636a3de917375e07c1b39bcf525734afce41a` passed
-  [GitHub CI](https://github.com/Wes2000ley/unified-container-desktop/actions/runs/43677966185):
+  [GitHub CI](https://github.com/WesleyAtwell/unified-container-desktop/actions/runs/43677966185):
   frontend typecheck/lint/59 component tests, production build/audit, 21 fixture
   browser workflows, Windows/Linux Go tests and vet, and Windows prerequisite and
   Docker Desktop exclusion tests. CI also includes a Windows step that repeats
@@ -82,7 +82,7 @@ is still required, with fail-fast reporting rather than retries.
   screenshot and fixture cleanup manifest are retained under
   `work/ucd-desktop-0.4.17`, relative to the task root. The tested local Setup SHA-256
   is `727945f86aa1ae32f3adc6b5e7f1e7a80fc584512c177909b391b91cfa1154d1`.
-  The [separate release build](https://github.com/Wes2000ley/unified-container-desktop/actions/runs/43678022457)
+  The [separate release build](https://github.com/WesleyAtwell/unified-container-desktop/actions/runs/43678022457)
   uses the same runtime source and builds the rootfs/sources on Linux and packages
   on Windows. Its artifacts have their own checksums and are distinct builds.
 
